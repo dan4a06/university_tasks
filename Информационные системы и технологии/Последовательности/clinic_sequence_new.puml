@@ -1,0 +1,573 @@
+@startuml UC_Auth
+title Вариант использования «Авторизоваться в личном кабинете»
+autoactivate on
+actor "Регистратура" as a
+participant "Система" as s
+database "БД" as db
+activate a
+a -> s: Ввести логин и пароль
+s -> db: Проверить учётные данные
+s <-- db: Результат
+autoactivate off
+alt данные верны
+  a <-- s: Открыть личный кабинет
+else А1: введены неверные данные
+  a <-- s: Сообщить об ошибке и предложить повторить ввод
+end
+deactivate s
+@enduml
+
+@startuml UC_Search
+title Вариант использования «Искать услугу»
+autoactivate on
+actor "Пациент" as a
+participant "Система" as s
+database "БД" as db
+activate a
+a -> s: Ввести поисковый запрос
+s -> db: Найти услуги
+s <-- db: Результат поиска
+autoactivate off
+alt услуги найдены
+  a <-- s: Показать список услуг с ценами
+else А1: результат не найден
+  a <-- s: Сообщить, что услуги не найдены, и предложить изменить запрос
+end
+deactivate s
+@enduml
+
+@startuml UC_BookOnline
+title Вариант использования «Записаться на приём»
+autoactivate on
+actor "Пациент" as a
+participant "Система" as s
+database "БД" as db
+activate a
+a -> s: Выбрать услугу и врача
+a <-- s: Показать выбор времени (include «Выбрать время в расписании»)
+a -> s: Подтвердить запись
+s -> db: Сохранить запись
+s <-- db: Результат
+autoactivate off
+alt запись сохранена
+  a <-- s: Показать подтверждение записи
+else Е1: не удалось сохранить запись
+  s -> s: Записать ошибку в журнал ошибок (время, дата, код ошибки)
+  a <-- s: Сообщить об ошибке и вернуть в личный кабинет
+end
+deactivate s
+@enduml
+
+@startuml UC_SelectTime
+title Вариант использования «Выбрать время в расписании»
+autoactivate on
+actor "Пациент" as a
+participant "Система" as s
+database "БД" as db
+activate a
+a -> s: Запросить расписание врача
+s -> db: Получить свободные слоты
+s <-- db: Слоты
+autoactivate off
+alt свободные слоты есть
+  a <-- s: Показать свободные слоты
+  a -> s: Выбрать слот
+  s -> db: Зарезервировать слот
+  s <-- db: ОК
+  a <-- s: Слот выбран
+else А1: свободное время не найдено
+  a <-- s: Сообщить об этом и предложить другого врача или дату
+end
+deactivate s
+@enduml
+
+@startuml UC_Cancel
+title Вариант использования «Отменить/Перенести запись»
+autoactivate on
+actor "Пациент" as a
+participant "Система" as s
+database "БД" as db
+activate a
+a -> s: Открыть мои записи
+s -> db: Получить записи
+s <-- db: Список записей
+a <-- s: Показать записи
+a -> s: Выбрать запись и действие
+autoactivate off
+alt отмена записи
+  a <-- s: Попросить подтвердить отмену
+  a -> s: Подтвердить отмену
+  s -> db: Освободить слот и обновить запись
+  s <-- db: ОК
+  a <-- s: Показать подтверждение
+else А1: выбран перенос записи
+  a <-- s: Показать свободные слоты
+  a -> s: Выбрать новый слот
+  s -> db: Обновить запись
+  s <-- db: ОК
+  a <-- s: Показать подтверждение
+end
+deactivate s
+@enduml
+
+@startuml UC_ViewCard
+title Вариант использования «Запросить медкарту»
+autoactivate on
+actor "Пациент" as a
+participant "Система" as s
+database "БД" as db
+activate a
+a -> s: Выбрать «Моя медкарта»
+s -> db: Получить данные медкарты
+s <-- db: Результат
+autoactivate off
+alt карта получена
+  a <-- s: Показать медкарту
+else Е1: не удалось получить медкарту
+  s -> s: Записать ошибку в журнал ошибок
+  a <-- s: Сообщить об ошибке и предложить обратиться в регистратуру
+end
+deactivate s
+@enduml
+
+@startuml UC_Review
+title Вариант использования «Оставить отзыв о враче»
+autoactivate on
+actor "Пациент" as a
+participant "Система" as s
+database "БД" as db
+activate a
+a -> s: Выбрать врача
+a <-- s: Запросить оценку и текст отзыва
+a -> s: Ввести оценку и текст
+autoactivate off
+alt оценка выставлена
+  s -> db: Сохранить и опубликовать отзыв
+  s <-- db: ОК
+  a <-- s: Отзыв опубликован
+else А1: оценка не выставлена
+  a <-- s: Попросить выставить оценку
+end
+deactivate s
+@enduml
+
+@startuml UC_PayOnline
+title Вариант использования «Оплатить услугу онлайн»
+autoactivate on
+actor "Пациент" as a
+participant "Система" as s
+participant "Платёжный шлюз" as pg
+activate a
+a -> s: Нажать «Оплатить»
+a <-- s: Показать сумму к оплате
+a -> s: Ввести данные карты
+autoactivate off
+s -> pg: Передать платёж
+alt платёж принят
+  s <-- pg: Платёж подтверждён
+  a <-- s: Показать результат оплаты
+else А1: оплата отклонена
+  s <-- pg: Отказ
+  a <-- s: Сообщить причину и предложить другую карту
+else Е1: шлюз не отвечает
+  s -> s: Записать ошибку в журнал ошибок (время, дата, номер счёта, код ошибки)
+  a <-- s: Сообщить об ошибке и вернуть в личный кабинет
+end
+deactivate s
+@enduml
+
+@startuml UC_Analiz
+title Вариант использования «Сдать анализы»
+autoactivate on
+actor "Пациент" as a
+participant "Система" as s
+participant "Лаборатория" as lab
+activate a
+a -> s: Предъявить направление
+autoactivate off
+s -> s: Проверить направление
+alt направление действительно
+  a <-- s: Направить в лабораторию
+  a -> lab: Сдать биоматериал
+  lab -> s: Зарегистрировать сдачу
+  s --> a: Уведомить, когда результаты готовы
+else А1: направление недействительно
+  a <-- s: Сообщить об этом и предложить обратиться к врачу
+end
+deactivate s
+@enduml
+
+@startuml UC_RegPatient
+title Вариант использования «Зарегистрировать нового пациента»
+autoactivate on
+actor "Регистратура" as a
+participant "Система" as s
+database "БД" as db
+activate a
+a -> s: Выбрать «Новый пациент»
+a <-- s: Запросить данные пациента
+a -> s: Ввести ФИО, дату рождения и контакты
+s -> db: Проверить дубликат
+s <-- db: Результат
+autoactivate off
+alt пациента нет в системе
+  s -> db: Создать карточку и медкарту
+  s <-- db: ОК
+  a <-- s: Сообщить об успешной регистрации
+else А1: пациент уже зарегистрирован
+  a <-- s: Показать существующую карточку
+end
+deactivate s
+@enduml
+
+@startuml UC_BookDesk
+title Вариант использования «Записать пациента через регистратуру»
+autoactivate on
+actor "Регистратура" as a
+participant "Система" as s
+database "БД" as db
+activate a
+a -> s: Найти пациента
+s -> db: Найти пациента в базе
+s <-- db: Результат
+autoactivate off
+alt пациент найден
+  a <-- s: Показать карточку пациента
+  a -> s: Выбрать врача и время
+  s -> db: Сохранить запись
+  s <-- db: ОК
+  a <-- s: Показать подтверждение
+else А1: пациент не найден
+  a <-- s: Предложить «Зарегистрировать нового пациента»
+end
+deactivate s
+@enduml
+
+@startuml UC_Payment
+title Вариант использования «Принять оплату за услуги»
+autoactivate on
+actor "Регистратура" as a
+participant "Система" as s
+participant "Банк" as bank
+database "БД" as db
+activate a
+a -> s: Выбрать услуги пациента
+a <-- s: Показать сумму
+a -> s: Принять оплату
+autoactivate off
+s -> bank: Передать данные платежа
+alt банк подтвердил платёж
+  s <-- bank: Платёж подтверждён
+  s -> db: Зафиксировать платёж
+  s <-- db: ОК
+  opt пациент просит чек
+    a <-- s: Выдать чек (вариант «Выдать чек»)
+  end
+  a <-- s: Показать, что оплата принята
+else А1: банк отклонил платёж
+  s <-- bank: Отказ
+  a <-- s: Сообщить причину и предложить другой способ оплаты
+else Е1: банк не отвечает
+  s -> s: Записать ошибку в журнал ошибок (время, дата, номер счёта, код ошибки)
+  a <-- s: Сообщить об ошибке и отменить операцию
+end
+deactivate s
+@enduml
+
+@startuml UC_TaxDoc
+title Вариант использования «Выдать чек»
+autoactivate on
+actor "Регистратура" as a
+participant "Система" as s
+participant "Кассовый аппарат" as kkt
+activate a
+a -> s: Запросить чек
+autoactivate off
+s -> kkt: Передать данные платежа
+alt чек сформирован
+  s <-- kkt: Чек
+  a <-- s: Напечатать чек
+else Е1: аппарат не отвечает
+  s -> s: Записать ошибку в журнал ошибок
+  a <-- s: Сообщить об ошибке и предложить повторить печать
+end
+deactivate s
+@enduml
+
+@startuml UC_Consult
+title Вариант использования «Провести медицинский приём»
+autoactivate on
+actor "Врач" as a
+participant "Система" as s
+database "БД" as db
+activate a
+a -> s: Открыть запись пациента
+s -> db: Получить медкарту
+s <-- db: Данные
+a <-- s: Показать медкарту
+a -> s: Заполнить медкарту (include «Заполнить медкарту»)
+a <-- s: Медкарта заполнена
+opt нужны анализы
+  a -> s: Направить на анализы (вариант «Направить на анализы»)
+  a <-- s: Направление оформлено
+end
+opt А1: нужен больничный
+  a -> s: Оформить больничный (вариант «Оформить больничный»)
+  a <-- s: Больничный оформлен
+end
+opt А2: нужна госпитализация
+  a -> s: Направить на госпитализацию (вариант «Направить на госпитализацию»)
+  a <-- s: Направление оформлено
+end
+a -> s: Завершить приём
+a <-- s: Запись закрыта
+@enduml
+
+@startuml UC_FillCard
+title Вариант использования «Заполнить медкарту»
+autoactivate on
+actor "Врач" as a
+participant "Система" as s
+database "БД" as db
+activate a
+a -> s: Ввести жалобы, диагноз и назначения
+autoactivate off
+alt обязательные поля заполнены
+  s -> db: Сохранить запись в медкарте
+  s <-- db: ОК
+  a <-- s: Медкарта обновлена
+else А1: обязательные поля не заполнены
+  a <-- s: Указать пропущенные поля и попросить дополнить запись
+end
+deactivate s
+@enduml
+
+@startuml UC_Prescription
+title Вариант использования «Выписать рецепт»
+autoactivate on
+actor "Врач" as a
+participant "Система" as s
+database "БД" as db
+activate a
+a -> s: Выбрать препарат и дозировку
+autoactivate off
+s -> s: Проверить совместимость с назначениями
+alt препараты совместимы
+  s -> db: Сохранить рецепт и прикрепить к медкарте
+  s <-- db: ОК
+  a <-- s: Рецепт оформлен
+else А1: обнаружена несовместимость
+  a <-- s: Предупредить о конфликте и предложить другой препарат
+end
+deactivate s
+@enduml
+
+@startuml UC_Referral
+title Вариант использования «Направить на анализы»
+autoactivate on
+actor "Врач" as a
+participant "Система" as s
+participant "Лаборатория" as lab
+activate a
+a -> s: Выбрать виды анализов
+autoactivate off
+s -> s: Сформировать направление
+s -> lab: Отправить направление
+alt лаборатория ответила
+  s <-- lab: Подтверждение
+  a <-- s: Направление оформлено
+else Е1: лаборатория не отвечает
+  s -> s: Записать ошибку в журнал и сохранить направление для повторной отправки
+end
+deactivate s
+@enduml
+
+@startuml UC_SickLeave
+title Вариант использования «Оформить больничный»
+autoactivate on
+actor "Врач" as a
+participant "Система" as s
+database "БД" as db
+activate a
+a -> s: Указать диагноз и срок
+autoactivate off
+alt срок указан
+  s -> db: Сохранить больничный и прикрепить к медкарте
+  s <-- db: ОК
+  a <-- s: Больничный оформлен
+else А1: срок не указан
+  a <-- s: Попросить указать срок
+end
+deactivate s
+@enduml
+
+@startuml UC_Hospitalize
+title Вариант использования «Направить на госпитализацию»
+autoactivate on
+actor "Врач" as a
+participant "Система" as s
+participant "Стационар" as h
+activate a
+a -> s: Указать диагноз и причину
+autoactivate off
+s -> h: Отправить запрос на госпитализацию
+alt место есть
+  s <-- h: Место подтверждено
+  a <-- s: Направление оформлено
+else А1: свободных мест нет
+  s <-- h: Мест нет
+  a <-- s: Сообщить об этом и предложить другой стационар
+end
+deactivate s
+@enduml
+
+@startuml UC_ViewLabResults
+title Вариант использования «Просмотреть результаты анализов»
+autoactivate on
+actor "Врач" as a
+participant "Система" as s
+database "БД" as db
+activate a
+a -> s: Выбрать пациента
+s -> db: Запросить результаты анализов
+s <-- db: Результат
+autoactivate off
+alt результаты готовы
+  a <-- s: Показать результаты
+else А1: результаты не готовы
+  a <-- s: Сообщить ожидаемый срок готовности
+end
+deactivate s
+@enduml
+
+@startuml UC_Schedule
+title Вариант использования «Утвердить расписание врачей»
+autoactivate on
+actor "Главный врач" as a
+participant "Система" as s
+database "БД" as db
+activate a
+a -> s: Открыть проект расписания
+s -> db: Получить расписание
+s <-- db: Данные
+a <-- s: Показать расписание
+a -> s: Проверить расписание и выбрать решение
+autoactivate off
+alt утвердить
+  s -> db: Сохранить статус «Утверждено»
+  s <-- db: ОК
+  a <-- s: Расписание утверждено
+else А1: нужны правки
+  a -> s: Оставить замечания
+  a <-- s: Расписание возвращено на доработку
+end
+deactivate s
+@enduml
+
+@startuml UC_Procurement
+title Вариант использования «Утвердить закупку медикаментов»
+autoactivate on
+actor "Главный врач" as a
+participant "Система" as s
+database "БД" as db
+activate a
+a -> s: Открыть заявку на закупку
+s -> db: Получить заявку
+s <-- db: Список медикаментов и сумма
+a <-- s: Показать заявку
+a -> s: Выбрать решение по заявке
+autoactivate off
+alt утвердить
+  s -> db: Сохранить статус «Утверждено»
+  s <-- db: ОК
+  a <-- s: Закупка утверждена
+else А1: заявка отклонена
+  a -> s: Указать причину отказа
+  s -> db: Сохранить статус «Отклонено»
+  s <-- db: ОК
+  a <-- s: Заявка отклонена
+end
+deactivate s
+@enduml
+
+@startuml UC_Audit
+title Вариант использования «Провести аудит медкарт»
+autoactivate on
+actor "Главный врач" as a
+participant "Система" as s
+database "БД" as db
+activate a
+a -> s: Задать период и врача
+s -> db: Выбрать медкарты
+s <-- db: Медкарты
+autoactivate off
+alt медкарты найдены
+  a <-- s: Показать медкарты
+  a -> s: Внести замечания
+  s -> db: Сохранить результат аудита
+  s <-- db: ОК
+  a <-- s: Аудит завершён
+else А1: медкарты не найдены
+  a <-- s: Сообщить об этом и предложить изменить параметры
+end
+deactivate s
+@enduml
+
+@startuml UC_Report
+title Вариант использования «Сформировать отчёт работы клиники»
+autoactivate on
+actor "Главный врач" as a
+participant "Система" as s
+database "БД" as db
+activate a
+a -> s: Выбрать период отчёта
+s -> db: Собрать статистику
+s <-- db: Данные
+autoactivate off
+alt данные есть
+  a <-- s: Показать отчёт
+  opt нужно отправить в Минздрав
+    s -> s: Отправить отчёт (вариант «Отправить отчёт в Минздрав»)
+  end
+else А1: данные не найдены
+  a <-- s: Сообщить, что данных за период нет
+end
+deactivate s
+@enduml
+
+@startuml UC_ExportReport
+title Вариант использования «Отправить отчёт в Минздрав»
+autoactivate on
+actor "Главный врач" as a
+participant "Система" as s
+participant "Минздрав" as m
+activate a
+a -> s: Отправить отчёт
+autoactivate off
+s -> m: Передать отчёт
+alt передача удалась
+  s <-- m: Подтверждение получения
+  a <-- s: Сообщить об отправке
+else Е1: не удалось передать отчёт
+  s -> s: Записать ошибку в журнал ошибок (время, дата, код ошибки)
+  a <-- s: Предложить повторить отправку
+end
+deactivate s
+@enduml
+
+@startuml UC_ReviewComplaint
+title Вариант использования «Рассмотреть жалобу пациента»
+autoactivate on
+actor "Главный врач" as a
+participant "Система" as s
+database "БД" as db
+activate a
+a -> s: Открыть жалобу
+s -> db: Получить жалобу
+s <-- db: Данные жалобы
+a <-- s: Показать жалобу и историю обращения
+a -> s: Ввести решение
+s -> db: Сохранить решение
+s <-- db: ОК
+a <-- s: Решение сохранено, пациент уведомлён
+@enduml
